@@ -995,7 +995,7 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             return  # Revisar que si mostar con .00 si es enteri
         self.errSeman.append("tipos no compatibles: " + nomV + " es " + tipoDest + " y se le quiso poner " + tipoVal + ", linea " + str(self.linAct))
 
-    # craciones de arboles
+    #PAra crear los arboles
 
     def arbolSeman(self):
         self.arboles = []
@@ -1244,6 +1244,7 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
         return self.redondea(valor * 1000) / 1000
 
     def textoCadena(self, idxTok):
+        # saca lo de adentro de la cadena q abre en tokComp[idxTok]
         # cuento cuantas comillas hay antes en la misma linea pa saber cual cadena es
         lin = self.linComp[idxTok]
         comillas = 0
@@ -1539,8 +1540,7 @@ class Intermedio: # codigo intermedio, ocupa las tablas del lexico igual q seman
                 self.tabPcode[0].append("lod " + tk + ";")
             c = c + 1
 
-            # ña notacion polaca se descarga cada vez que hau un fin de operacion, 
-
+            # a la mptacion polaca saca cada vez que termina una oper
 
 class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa (ocupa lo del lexico)
     def __init__(self, sinLex):
@@ -1551,7 +1551,7 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
         self.varTipo = sinLex.varTipo
         self.tipoVar = sinLex.tipoVar
         self.vueltas = 1000 # la 2da vuelta es x si una optimizacion deja algo pa otra
-        self.maxPotencia = 100 # x * 6 ya son muchas sumas, ya no conviene
+        self.maxPotencia = 100 # 
         self.sentLin=[]
         self.sentTok=[]
         self.sentBorrada=[]
@@ -1561,7 +1561,7 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
         self.regOpt=[]
         self.regAntes=[]
         self.regDespues=[]
-        self.regCodigo=[] # el codigo como iba en cada cambio (pa la interfaz)
+        self.regCodigo=[] # 
         self.regLinCod=[]
         self.codOri=[]
         self.codOpt=[]
@@ -1582,15 +1582,22 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
         return self.codOpt
 
     def precalculoExprecionesConst(self):
-        # operaciones entre puros numeros se hacen de una vez, con la jerarquia
+        # solo precalcular si no hay variable,
         self.ind = 0
         while self.ind < len(self.sentTok):
             if self.esAsigArit(self.ind) == 1:
                 self.antes = self.textoSent(self.ind)
                 self.der = self.sacaDer(self.ind)
                 self.cambio = 0
-                self.precalcMul()
-                self.precalcSum()
+                puroNum = 1
+                c = 0
+                while c < len(self.der):
+                    if self.esNumero(self.der[c]) == 0:
+                        puroNum = 0
+                    c = c + 2
+                if puroNum == 1:
+                    self.precalcMul()
+                    self.precalcSum()
                 if self.cambio == 1:
                     # redondeo si es Ent, igual q en el arbol del semantico
                     if len(self.der) == 1 and '.' in self.der[0] and self.tipoDe(self.sentTok[self.ind][0]) == "Ent":
