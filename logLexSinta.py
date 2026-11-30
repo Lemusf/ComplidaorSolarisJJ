@@ -692,6 +692,7 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
         self.conValor = [] # variables q ya tienen valor
         self.valGuardados = {}
         self.valCad = {}
+        self.tipoDestino = ""
 
     #
 
@@ -866,13 +867,16 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             if nomV in self.valGuardados:
                 self.valGuardados.pop(nomV)
             return
+        self.tipoDestino = self.tipoVar[self.posVar(nomV)]
         nodo = self.armaExpr(der)
         valor = nodo["valNum"]
         if nomV in self.valGuardados:
             self.valGuardados.pop(nomV)
         if valor != None:
-            if self.tipoVar[self.posVar(nomV)] == "Ent":
-                valor = round(valor)
+            if self.tipoDestino == "Ent":
+                valor = self.redondea(valor)
+            elif self.tipoDestino == "Dec":
+                valor = self.redondeaDec(valor)
             self.valGuardados[nomV] = valor
 
     def decVarBus(self, nomV):
@@ -991,7 +995,7 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             return  # Revisar que si mostar con .00 si es enteri
         self.errSeman.append("tipos no compatibles: " + nomV + " es " + tipoDest + " y se le quiso poner " + tipoVal + ", linea " + str(self.linAct))
 
-    # ---------------- arboles ----------------
+    # craciones de arboles
 
     def arbolSeman(self):
         self.arboles = []
@@ -1068,14 +1072,17 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             return
 
         # operacion aritmetica
-        nodoExpr = self.armaExpr(der)
         tipoVarDestino = "Ent"
         if self.posVar(nomVar) != -1:
             tipoVarDestino = self.tipoVar[self.posVar(nomVar)]
+        self.tipoDestino = tipoVarDestino
+        nodoExpr = self.armaExpr(der)
 
         valFinal = nodoExpr["valNum"]
         if valFinal != None and tipoVarDestino == "Ent":
-            valFinal = round(valFinal)  # redondear solo al asginar auna var entera
+            valFinal = self.redondea(valFinal)  # redondear solo al asginar auna var entera
+        elif valFinal != None and tipoVarDestino == "Dec":
+            valFinal = self.redondeaDec(valFinal)
 
         # solo grafico si hay operador, z = 21 no
         hayOper = 0
@@ -1148,7 +1155,11 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             if operador == "*":
                 valRes = izq["valNum"] * der["valNum"]
             elif der["valNum"] != 0:
-                valRes = izq["valNum"] / der["valNum"]  # division real, pero se redondea al asginar
+                valRes = izq["valNum"] / der["valNum"]  # si va a un Ent se redondea aqui mismo, no hasta el final
+                if self.tipoDestino == "Ent":
+                    valRes = self.redondea(valRes)
+            if valRes != None and self.tipoDestino == "Dec":
+                valRes = self.redondeaDec(valRes)
         if valRes != None:
             textoRes = self.formatoNum(valRes)
         else:
@@ -1164,6 +1175,8 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
                 valRes = izq["valNum"] + der["valNum"]
             else:
                 valRes = izq["valNum"] - der["valNum"]
+            if self.tipoDestino == "Dec":
+                valRes = self.redondeaDec(valRes)
             textoRes = self.formatoNum(valRes)
         else:
             textoRes = str(izq["right"]) + operador + str(der["right"])
@@ -1222,8 +1235,15 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             return str(entero)
         return str(valor)
 
+    def redondea(self, valor):
+        if valor < 0:
+            return -int(-valor + 0.5)
+        return int(valor + 0.5)
+
+    def redondeaDec(self, valor):
+        return self.redondea(valor * 1000) / 1000
+
     def textoCadena(self, idxTok):
-        # saca lo de adentro de la cadena q abre en tokComp[idxTok]
         # cuento cuantas comillas hay antes en la misma linea pa saber cual cadena es
         lin = self.linComp[idxTok]
         comillas = 0
@@ -1449,8 +1469,9 @@ class Intermedio: # codigo intermedio, ocupa las tablas del lexico igual q seman
         return tk
 
     def notacionPolaca(self, nombre, der):
-        self.pila = [[nombre, nombre, nombre]]
+        self.pila = [[nombre, nombre]]
         self.espera = ["="]
+        self.cadena = ""
         c = 0
         while c < len(der):
             tk = der[c]
@@ -1459,7 +1480,7 @@ class Intermedio: # codigo intermedio, ocupa las tablas del lexico igual q seman
                     self.sacaSigno()
                 self.espera.append(tk)
             else:
-                self.pila.append([tk, tk, tk])
+                self.pila.append([tk, tk])
             c = c + 1
         while len(self.espera) > 0:
             self.sacaSigno()
@@ -1474,26 +1495,15 @@ class Intermedio: # codigo intermedio, ocupa las tablas del lexico igual q seman
         self.tabPolaca[0].append(self.sinMarcas(marcas))
         self.tabPolaca[1].append(self.sinMarcas(self.espera))
         op = self.espera.pop(len(self.espera) - 1)
-        tope = len(self.pila) - 1
-        dosRes = 0
-        if self.pila[tope][0] == "#" and self.pila[tope - 1][0] == "#":
-            dosRes = 1
         arriba = self.pila.pop(len(self.pila) - 1)
         abajo = self.pila.pop(len(self.pila) - 1)
-        if dosRes == 1:
-            seVe = abajo[2] + " " + arriba[2] + " " + op
-        else:
-            seVe = arriba[2] + " " + abajo[2] + " " + op
-        self.pila.append(["#", abajo[1] + " " + arriba[1] + " " + op, seVe])
-        salio = ""
-        c = 0
-        while c < len(self.pila):
-            if self.pila[c][0] == "#":
-                if salio != "":
-                    salio = salio + " "
-                salio = salio + self.pila[c][2]
-            c = c + 1
-        self.tabPolaca[2].append(salio)
+        if arriba[0] != "#":
+            self.cadena = self.cadena + arriba[0] + " "
+        if abajo[0] != "#":
+            self.cadena = self.cadena + abajo[0] + " "
+        self.cadena = self.cadena + op + " "
+        self.pila.append(["#", abajo[1] + " " + arriba[1] + " " + op])
+        self.tabPolaca[2].append(self.cadena.strip())
 
     def sinMarcas(self, lista):
         texto = ""
@@ -1528,6 +1538,8 @@ class Intermedio: # codigo intermedio, ocupa las tablas del lexico igual q seman
             else:
                 self.tabPcode[0].append("lod " + tk + ";")
             c = c + 1
+
+            # ña notacion polaca se descarga cada vez que hau un fin de operacion, 
 
 
 class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa (ocupa lo del lexico)
@@ -1582,7 +1594,7 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
                 if self.cambio == 1:
                     # redondeo si es Ent, igual q en el arbol del semantico
                     if len(self.der) == 1 and '.' in self.der[0] and self.tipoDe(self.sentTok[self.ind][0]) == "Ent":
-                        self.der[0] = str(round(float(self.der[0])))
+                        self.der[0] = str(self.redondea(float(self.der[0])))
                     self.ponDer(self.ind, self.der)
                     self.guardaCambio(self.ind, "Precalculo de expresiones constantes", self.antes)
             self.ind = self.ind + 1
@@ -1602,10 +1614,6 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
                     sePuede = 1
             if self.der[i] == "/" and self.esCero(self.der[i+1]) == 1:
                 sePuede = 0
-            elif self.der[i] == "/" and sePuede == 1 and self.divInexacta(self.der[i-1], self.der[i+1]) == 1:
-                # Nota: 10 / 3 en un Ent el semantico lo marcaba como decimal, asi q solo en Dec
-                if self.tipoDe(self.sentTok[self.ind][0]) != "Dec":
-                    sePuede = 0
             if sePuede == 1:
                 res = self.opera(self.der[i-1], self.der[i], self.der[i+1])
                 va = self.valorNum(self.der[i-1])
@@ -1614,10 +1622,17 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
                     real = va * vb
                 else:
                     real = va / vb
+                    if self.tipoDe(self.sentTok[self.ind][0]) == "Ent":
+                        real = self.redondea(real)
+                        res = str(real)
+                if self.tipoDe(self.sentTok[self.ind][0]) == "Dec":
+                    real = self.redondeaDec(real)
+                    if abs(float(res) - real) > 0.0000001:
+                        res = str(real)
                 if abs(float(res) - real) > 0.0000001:
                     sePuede = 0
             if sePuede == 1:
-                self.der[i-1] = self.opera(self.der[i-1], self.der[i], self.der[i+1])
+                self.der[i-1] = res
                 self.der.pop(i+1)
                 self.der.pop(i)
                 self.cambio = 1
@@ -1655,9 +1670,13 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
                 real = self.valorNum(self.der[0]) + self.valorNum(self.der[2])
             else:
                 real = self.valorNum(self.der[0]) - self.valorNum(self.der[2])
+            if self.tipoDe(self.sentTok[self.ind][0]) == "Dec":
+                real = self.redondeaDec(real)
+                if abs(float(res) - real) > 0.0000001:
+                    res = str(real)
             if abs(float(res) - real) > 0.0000001:
                 return
-            self.der[0] = self.opera(self.der[0], self.der[1], self.der[2])
+            self.der[0] = res
             self.der.pop(2)
             self.der.pop(1)
             self.cambio = 1
@@ -1989,12 +2008,13 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
             return 0
         return int(val)
 
-    def divInexacta(self, a, b):
-        if '.' in a or '.' in b:
-            return 0
-        if self.valorNum(a) % self.valorNum(b) != 0:
-            return 1
-        return 0
+    def redondea(self, valor):
+        if valor < 0:
+            return -int(-valor + 0.5)
+        return int(valor + 0.5)
+
+    def redondeaDec(self, valor):
+        return self.redondea(valor * 1000) / 1000
 
     def opera(self, a, oper, b):
         va = self.valorNum(a)
