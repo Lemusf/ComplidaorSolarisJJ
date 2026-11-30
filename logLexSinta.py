@@ -836,7 +836,7 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
                 self.decVarBus(self.tokComp[self.ind])
                 self.usaVar(self.tokComp[self.ind])
             self.ind = self.ind + 1
-        elif self.ind < self.long and self.tokComp[self.ind] == "+":
+        elif self.ind < self.long and self.tokComp[self.ind] != ";":
             inicio = self.ind
             self.hastaPuntoComa()
             self.checaVarsConcat(self.tokComp[inicio:self.ind])
@@ -862,12 +862,14 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
 
     def guardaValor(self, nomV, der):
         # lo q vale nomV si se puede calcular, igual q en el arbol (asi a = 5 - 5 ya se sabe q es 0)
-        if nomV in self.valGuardados:
-            self.valGuardados.pop(nomV)
         if len(der) == 0 or '"' in der or der[0] == "True" or der[0] == "False":
+            if nomV in self.valGuardados:
+                self.valGuardados.pop(nomV)
             return
         nodo = self.armaExpr(der)
         valor = nodo["valNum"]
+        if nomV in self.valGuardados:
+            self.valGuardados.pop(nomV)
         if valor != None:
             if self.tipoVar[self.posVar(nomV)] == "Ent":
                 valor = round(valor)
@@ -1605,6 +1607,16 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
                 if self.tipoDe(self.sentTok[self.ind][0]) != "Dec":
                     sePuede = 0
             if sePuede == 1:
+                res = self.opera(self.der[i-1], self.der[i], self.der[i+1])
+                va = self.valorNum(self.der[i-1])
+                vb = self.valorNum(self.der[i+1])
+                if self.der[i] == "*":
+                    real = va * vb
+                else:
+                    real = va / vb
+                if abs(float(res) - real) > 0.0000001:
+                    sePuede = 0
+            if sePuede == 1:
                 self.der[i-1] = self.opera(self.der[i-1], self.der[i], self.der[i+1])
                 self.der.pop(i+1)
                 self.der.pop(i)
@@ -1637,6 +1649,13 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
             if self.esNeutro(self.der[0], self.der[1], self.der[2]) == 1:
                 return # sec nulas en lugar de este
             if len(self.der) > 3 and self.der[3] != "+" and self.der[3] != "-":
+                return
+            res = self.opera(self.der[0], self.der[1], self.der[2])
+            if self.der[1] == "+":
+                real = self.valorNum(self.der[0]) + self.valorNum(self.der[2])
+            else:
+                real = self.valorNum(self.der[0]) - self.valorNum(self.der[2])
+            if abs(float(res) - real) > 0.0000001:
                 return
             self.der[0] = self.opera(self.der[0], self.der[1], self.der[2])
             self.der.pop(2)
