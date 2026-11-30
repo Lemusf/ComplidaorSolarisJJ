@@ -867,18 +867,15 @@ class CompiladorInterfaz(ctk.CTk):
  
     def poblarIntermedio(self):
         inter = self.intermedioActual
-        self.llenaTablaIntermedia(self.tablaPolaca,
-                                  [inter.polPila1, inter.polPila2, inter.polCad])
-        self.llenaTablaIntermedia(self.tablaPCode, [inter.codP])
-        self.llenaTablaIntermedia(self.tablaTriplos,
-                                  [inter.lidir, inter.ope, inter.op1, inter.op2])
-        self.llenaTablaIntermedia(self.tablaCuadruplos,
-                                  [inter.cuOpe, inter.cuOp1, inter.cuOp2, inter.cuAux])
+        self.llenaTablaIntermedia(self.tablaPolaca, inter.tabPolaca)
+        self.llenaTablaIntermedia(self.tablaPCode, inter.tabPcode)
+        self.llenaTablaIntermedia(self.tablaTriplos, inter.tabTriplos)
+        self.llenaTablaIntermedia(self.tablaCuadruplos, inter.tabCuadruplos)
  
     def analizarIntermedio(self):
         try:
             intermedio = Intermedio(self.analizadorLexico)
-            intermedio.generaCodigo()
+            intermedio.sacaIntermedio()
         except Exception as error:
             messagebox.showerror(
                 "Error en código intermedio",
@@ -893,7 +890,7 @@ class CompiladorInterfaz(ctk.CTk):
         self.intermedioActual = intermedio
         self.poblarIntermedio()
 
-        if len(intermedio.opers) == 0:
+        if len(intermedio.asigna) == 0:
             messagebox.showinfo(
                 "Sin operaciones",
                 "No hay expresiones aritméticas para generar código intermedio.")
@@ -1205,7 +1202,7 @@ class CompiladorInterfaz(ctk.CTk):
         # Solo mostrar errores
         errores = [
             linea.strip() for linea in salida.splitlines()
-            if any(p in linea.lower() for p in PALABRAS_ERROR)
+            if not linea.startswith("Línea ") and any(p in linea.lower() for p in PALABRAS_ERROR)
         ]
         self.mostrarErrores(errores)
 

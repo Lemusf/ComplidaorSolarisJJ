@@ -1304,272 +1304,228 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
 
 class Intermedio: # codigo intermedio, ocupa las tablas del lexico igual q semantico
     def __init__(self, sinLex):
-        self.sinLex = sinLex
-        self.lineas = sinLex.lineas
-        self.tokComp = sinLex.tokComp
-        self.linComp = sinLex.linComp
-        self.varTipo = sinLex.varTipo
-        self.opers = []
-        self.limpia()
+        self.lex = sinLex
+        self.nivelDos = ["*", "/"]
+        self.nivelUno = ["+", "-"]
+        self.asigna = []
+        self.reinicia()
 
-    def limpia(self):
-        # operaciones de la expresion actual, en el orden q se resuelven
-        self.oOpe = []
-        self.oOp1 = []
-        self.oOp2 = []
-        # cuadruplos
-        self.cuOpe = []
-        self.cuOp1 = []
-        self.cuOp2 = []
-        self.cuAux = []
-        # triplos
-        self.lidir = []
-        self.ope = []
-        self.op1 = []
-        self.op2 = []
-        # codigo P
-        self.codP = []
-        # polaca, una fila cada q sale un operador
-        self.polPila1 = []
-        self.polPila2 = []
-        self.polCad = []
+    def reinicia(self):
+        self.tabCuadruplos = [[], [], [], []]
+        self.tabTriplos = [[], [], [], []]
+        self.tabPcode = [[]]
+        self.tabPolaca = [[], [], []]
 
-    def tokeniza(self):
-        # busco variable = ... ; en tokComp, igual q en el semantico
-        self.opers = []
-        self.ind = 0
-        self.long = len(self.tokComp)
-        while self.ind < self.long:
-            tokAct = self.tokComp[self.ind]
-            if tokAct in self.varTipo and self.ind + 1 < self.long and self.tokComp[self.ind + 1] == "=":
-                nomV = tokAct
-                lin = self.linComp[self.ind]
-                self.ind = self.ind + 2
-                der = []
-                while self.ind < self.long and self.tokComp[self.ind] != ";":
-                    der.append(self.tokComp[self.ind])
-                    self.ind = self.ind + 1
-                if self.esAritmetica(der) == 1:
-                    self.opers.append([lin, nomV, der])
-            self.ind = self.ind + 1
-        return self.opers
+    def sacaIntermedio(self):
+        self.reinicia()
+        self.juntaAsignaciones()
+        n = 0
+        while n < len(self.asigna):
+            nombre = self.asigna[n][1]
+            der = self.asigna[n][2]
+            self.rayas()
+            self.porNiveles(der)
+            self.llenaCuadruplos(nombre)
+            self.llenaTriplos(nombre)
+            self.notacionPolaca(nombre, der)
+            self.llenaPcode()
+            n = n + 1
 
-    def esAritmetica(self, der):
+    def juntaAsignaciones(self):
+       # Buscar las variables gracias eñ punto ycoma
+        toks = self.lex.tokComp
+        lins = self.lex.linComp
+        self.asigna = []
+        k = 0
+        while k < len(toks):
+            if toks[k] in self.lex.varTipo and k + 1 < len(toks) and toks[k + 1] == "=":
+                fin = k + 2
+                while fin < len(toks) and toks[fin] != ";":
+                    fin = fin + 1
+                der = toks[k + 2:fin]
+                if self.llevaCuenta(der) == 1:
+                    self.asigna.append([lins[k], toks[k], der])
+                k = fin
+            k = k + 1
+        return self.asigna
+
+    def llevaCuenta(self, der):
         # solo las q llevan operador, cadenas y True/False no
-        ban = 0
+        hay = 0
         c = 0
         while c < len(der):
             if der[c] == '"' or der[c] == "True" or der[c] == "False":
                 return 0
-            if self.esOper(der[c]) == 1:
-                ban = 1
+            if self.esSigno(der[c]) == 1:
+                hay = 1
             c = c + 1
-        return ban
+        return hay
 
-    def generaCodigo(self):
-        self.limpia()
-        self.tokeniza()
-        n = 0
-        while n < len(self.opers):
-            self.nomV = self.opers[n][1]
-            self.toks = self.opers[n][2]
-            self.sepTablas()
-            self.armaOperaciones()
-            self.cuadruplos()
-            self.trio()
-            self.polaca()
-            self.armaPCode() # va despues de polaca pq sale de ahi
-            n = n + 1
-
-    def sepTablas(self):
-        # raya entre expresion y expresion
-        self.cuOpe.append("---")
-        self.cuOp1.append("---")
-        self.cuOp2.append("---")
-        self.cuAux.append("---")
-        self.lidir.append("---")
-        self.ope.append("---")
-        self.op1.append("---")
-        self.op2.append("---")
-        self.codP.append("---")
-        self.polPila1.append("---")
-        self.polPila2.append("---")
-        self.polCad.append("---")
-
-    def esOper(self, tk):
-        if tk == "+" or tk == "-" or tk == "*" or tk == "/":
+    def esSigno(self, tk):
+        if tk in self.nivelDos or tk in self.nivelUno:
             return 1
         return 0
 
-    def prioridad(self, oper):
-        if oper == "*" or oper == "/":
+    def jerarquia(self, op):
+        if op in self.nivelDos:
             return 2
-        if oper == "+" or oper == "-":
-            return 1
-        return 0 # el = siempre abajo
-
-    def esAux(self, tk):
-        # auxiliares v0, v1.. las variables no llevan numero asi q no se revuelven
-        if len(tk) > 1 and tk[0] == "v" and tk[1] in self.sinLex.num:
+        if op in self.nivelUno:
             return 1
         return 0
 
-    def armaOperaciones(self):
-        # copio la expresion y la voy resolviendo, primero * y / y luego + y -
-        # de izq a der, la q resuelvo la cambio por su auxiliar
-        self.oOpe = []
-        self.oOp1 = []
-        self.oOp2 = []
-        self.expr = []
+    def rayas(self):
+        # raya entre expresion y expresion
+        tablas = [self.tabCuadruplos, self.tabTriplos, self.tabPcode, self.tabPolaca]
+        t = 0
+        while t < len(tablas):
+            c = 0
+            while c < len(tablas[t]):
+                tablas[t][c].append("---")
+                c = c + 1
+            t = t + 1
+
+    def buscaNivel(self, nivel):
+        i = 0
+        while i < len(self.resto):
+            if self.esSigno(self.resto[i]) == 1 and self.jerarquia(self.resto[i]) == nivel:
+                return i
+            i = i + 1
+        return -1
+
+    def porNiveles(self, der):
+        self.resto = []
         c = 0
-        while c < len(self.toks):
-            self.expr.append(self.toks[c])
+        while c < len(der):
+            self.resto.append(der[c])
             c = c + 1
+        self.pasos = []
         nivel = 2
         while nivel > 0:
-            i = 0
-            while i < len(self.expr):
-                if self.esOper(self.expr[i]) == 1 and self.prioridad(self.expr[i]) == nivel:
-                    aux = "v" + str(len(self.oOpe))
-                    self.oOpe.append(self.expr[i])
-                    self.oOp1.append(self.expr[i-1])
-                    self.oOp2.append(self.expr[i+1])
-                    self.expr.pop(i+1)
-                    self.expr.pop(i)
-                    self.expr[i-1] = aux
-                    # no avanzo i, ahi ya quedo el sig operador
-                else:
-                    i = i + 1
+            i = self.buscaNivel(nivel)
+            while i != -1:
+                izq = self.resto[i - 1]
+                op = self.resto[i]
+                derecho = self.resto[i + 1]
+                self.resto.pop(i + 1)
+                self.resto.pop(i)
+                self.resto[i - 1] = "v" + str(len(self.pasos))
+                self.pasos.append([op, izq, derecho])
+                i = self.buscaNivel(nivel)
             nivel = nivel - 1
-        self.resFinal = self.expr[0]
+        self.ultimo = self.resto[0]
 
-    def cuadruplos(self):
+    def llenaCuadruplos(self, nombre):
         c = 0
-        while c < len(self.oOpe):
-            self.cuOpe.append(self.oOpe[c])
-            self.cuOp1.append(self.oOp1[c])
-            self.cuOp2.append(self.oOp2[c])
-            self.cuAux.append("v" + str(c))
+        while c < len(self.pasos):
+            self.tabCuadruplos[0].append(self.pasos[c][0])
+            self.tabCuadruplos[1].append(self.pasos[c][1])
+            self.tabCuadruplos[2].append(self.pasos[c][2])
+            self.tabCuadruplos[3].append("v" + str(c))
             c = c + 1
-        # asignacion final
-        self.cuOpe.append("=")
-        self.cuOp1.append(self.resFinal)
-        self.cuOp2.append("")
-        self.cuAux.append(self.nomV)
+        self.tabCuadruplos[0].append("=")
+        self.tabCuadruplos[1].append(self.ultimo)
+        self.tabCuadruplos[2].append("")
+        self.tabCuadruplos[3].append(nombre)
 
-    def trio(self):
+    def llenaTriplos(self, nombre):
         c = 0
-        while c < len(self.oOpe):
-            self.lidir.append("[" + str(c) + "]")
-            self.ope.append(self.oOpe[c])
-            self.op1.append(self.aDir(self.oOp1[c]))
-            self.op2.append(self.aDir(self.oOp2[c]))
+        while c < len(self.pasos):
+            self.tabTriplos[0].append("[" + str(c) + "]")
+            self.tabTriplos[1].append(self.pasos[c][0])
+            self.tabTriplos[2].append(self.direccion(self.pasos[c][1]))
+            self.tabTriplos[3].append(self.direccion(self.pasos[c][2]))
             c = c + 1
-        self.lidir.append("[" + str(c) + "]")
-        self.ope.append("=")
-        self.op1.append(self.aDir(self.resFinal))
-        self.op2.append(self.nomV)
+        self.tabTriplos[0].append("[" + str(c) + "]")
+        self.tabTriplos[1].append("=")
+        self.tabTriplos[2].append(self.direccion(self.ultimo))
+        self.tabTriplos[3].append(nombre)
 
-    def aDir(self, tk):
+    def direccion(self, tk):
         # v0 se cambia por [0]
-        if self.esAux(tk) == 1:
+        if len(tk) > 1 and tk[0] == "v" and tk[1] in self.lex.num:
             return "[" + tk[1:] + "]"
         return tk
 
-    def polaca(self):
-        # pila1 operandos y pila2 operadores, lo q ya salio queda como # en pila1
-        # pilaTex lleva lo q vale cada cosa de pila1 ya en polaca
-        self.pila1 = [self.nomV] # la variable destino hasta abajo
-        self.pilaTex = [self.nomV]
-        self.pilaVer = [self.nomV] # esta es la q se ve en la tabla
-        self.pila2 = ["="]
-        i = 0
-        while i < len(self.toks):
-            tk = self.toks[i]
-            if self.esOper(tk) == 1:
-                while self.prioridad(self.pila2[len(self.pila2)-1]) >= self.prioridad(tk):
-                    self.sacaPolaca()
-                self.pila2.append(tk)
-            else:
-                self.pila1.append(tk)
-                self.pilaTex.append(tk)
-                self.pilaVer.append(tk)
-            i = i + 1
-        # vacio lo q quedo, el = sale al ultimo
-        while len(self.pila2) > 0:
-            self.sacaPolaca()
-        self.cadena = self.pilaTex[0]
-
-    def sacaPolaca(self):
-        # guardo como estaban las pilas antes de sacar
-        self.polPila1.append(self.textoPila(self.pila1))
-        self.polPila2.append(self.textoPila(self.pila2))
-        oper = self.pila2.pop(len(self.pila2)-1)
-        seg = self.pilaTex.pop(len(self.pilaTex)-1) # el de arriba es el segundo
-        pri = self.pilaTex.pop(len(self.pilaTex)-1)
-        self.pilaTex.append(pri + " " + seg + " " + oper)
-        # en la tabla va como salen de la pila, primero el de arriba
-        # asi el destino queda al final: 2 5 * x =
-        # si los dos ya eran resultados (#) van en el orden q salieron, izq a der
-        segV = self.pilaVer.pop(len(self.pilaVer)-1)
-        priV = self.pilaVer.pop(len(self.pilaVer)-1)
-        if self.pila1[len(self.pila1)-1] == "#" and self.pila1[len(self.pila1)-2] == "#":
-            self.pilaVer.append(priV + " " + segV + " " + oper)
-        else:
-            self.pilaVer.append(segV + " " + priV + " " + oper)
-        self.pila1.pop(len(self.pila1)-1)
-        self.pila1.pop(len(self.pila1)-1)
-        self.pila1.append("#")
-        # la cadena es todo lo q ya salio, en orden de abajo pa arriba
-        cad = ""
+    def notacionPolaca(self, nombre, der):
+        self.pila = [[nombre, nombre, nombre]]
+        self.espera = ["="]
         c = 0
-        while c < len(self.pila1):
-            if self.pila1[c] == "#":
-                if cad != "":
-                    cad = cad + " "
-                cad = cad + self.pilaVer[c]
+        while c < len(der):
+            tk = der[c]
+            if self.esSigno(tk) == 1:
+                while self.jerarquia(self.espera[len(self.espera) - 1]) >= self.jerarquia(tk):
+                    self.sacaSigno()
+                self.espera.append(tk)
+            else:
+                self.pila.append([tk, tk, tk])
             c = c + 1
-        self.polCad.append(cad)
+        while len(self.espera) > 0:
+            self.sacaSigno()
+        self.postfija = self.pila[0][1]
 
-    def textoPila(self, pila):
-        # la pila sin los #
+    def sacaSigno(self):
+        marcas = []
+        c = 0
+        while c < len(self.pila):
+            marcas.append(self.pila[c][0])
+            c = c + 1
+        self.tabPolaca[0].append(self.sinMarcas(marcas))
+        self.tabPolaca[1].append(self.sinMarcas(self.espera))
+        op = self.espera.pop(len(self.espera) - 1)
+        tope = len(self.pila) - 1
+        dosRes = 0
+        if self.pila[tope][0] == "#" and self.pila[tope - 1][0] == "#":
+            dosRes = 1
+        arriba = self.pila.pop(len(self.pila) - 1)
+        abajo = self.pila.pop(len(self.pila) - 1)
+        if dosRes == 1:
+            seVe = abajo[2] + " " + arriba[2] + " " + op
+        else:
+            seVe = arriba[2] + " " + abajo[2] + " " + op
+        self.pila.append(["#", abajo[1] + " " + arriba[1] + " " + op, seVe])
+        salio = ""
+        c = 0
+        while c < len(self.pila):
+            if self.pila[c][0] == "#":
+                if salio != "":
+                    salio = salio + " "
+                salio = salio + self.pila[c][2]
+            c = c + 1
+        self.tabPolaca[2].append(salio)
+
+    def sinMarcas(self, lista):
         texto = ""
         c = 0
-        while c < len(pila):
-            if pila[c] != "#":
-                if texto != "":
-                    texto = texto + " "
-                texto = texto + pila[c]
+        while c < len(lista):
+            if lista[c] != "#":
+                if texto == "":
+                    texto = lista[c]
+                else:
+                    texto = texto + " " + lista[c]
             c = c + 1
         return texto
 
-    def armaPCode(self):
-        # sale de pilaTex (x ... =) no de la tabla, pa q no se volteen los operandos
-        partes = self.cadena.split(" ")
-        self.codP.append("lda " + partes[0] + ";")
+    def llenaPcode(self):
+        partes = self.postfija.split(" ")
+        self.tabPcode[0].append("lda " + partes[0] + ";")
         c = 1
         while c < len(partes):
             tk = partes[c]
             if tk == "=":
-                self.codP.append("sto;")
+                self.tabPcode[0].append("sto;")
             elif tk == "+":
-                self.codP.append("adi;")
+                self.tabPcode[0].append("adi;")
             elif tk == "-":
-                self.codP.append("sbi;")
+                self.tabPcode[0].append("sbi;")
             elif tk == "*":
-                self.codP.append("mpi;")
+                self.tabPcode[0].append("mpi;")
             elif tk == "/":
-                self.codP.append("div;")
+                self.tabPcode[0].append("div;")
+            elif tk[0] in self.lex.num:
+                self.tabPcode[0].append("ldc " + tk + ";")
             else:
-                self.cargaOperando(tk)
+                self.tabPcode[0].append("lod " + tk + ";")
             c = c + 1
-
-    def cargaOperando(self, tk):
-        if tk[0] in self.sinLex.num:
-            self.codP.append("ldc " + tk + ";")
-        else:
-            self.codP.append("lod " + tk + ";")
-
 
 
 class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa (ocupa lo del lexico)
