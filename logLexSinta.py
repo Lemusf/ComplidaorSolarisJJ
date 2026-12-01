@@ -995,7 +995,7 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             return  # Revisar que si mostar con .00 si es enteri
         self.errSeman.append("tipos no compatibles: " + nomV + " es " + tipoDest + " y se le quiso poner " + tipoVal + ", linea " + str(self.linAct))
 
-    #PAra crear los arboles
+    # Graficacion de arobl
 
     def arbolSeman(self):
         self.arboles = []
@@ -1540,9 +1540,8 @@ class Intermedio: # codigo intermedio, ocupa las tablas del lexico igual q seman
                 self.tabPcode[0].append("lod " + tk + ";")
             c = c + 1
 
-            # a la mptacion polaca saca cada vez que termina una oper
 
-class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa (ocupa lo del lexico)
+class Optimizacion: # Optimizacio
     def __init__(self, sinLex):
         self.sinLex = sinLex
         self.lineas = sinLex.lineas
@@ -1550,8 +1549,8 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
         self.linComp = sinLex.linComp
         self.varTipo = sinLex.varTipo
         self.tipoVar = sinLex.tipoVar
-        self.vueltas = 1000 # la 2da vuelta es x si una optimizacion deja algo pa otra
-        self.maxPotencia = 100 # 
+        self.vueltas = 1000 # la 2da vuelta es x si una optimizacion deja algo para ota
+        self.maxPotencia = 100 
         self.sentLin=[]
         self.sentTok=[]
         self.sentBorrada=[]
@@ -1582,7 +1581,7 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
         return self.codOpt
 
     def precalculoExprecionesConst(self):
-        # solo precalcular si no hay variable,
+        # Solo se hacen cuando hay numero
         self.ind = 0
         while self.ind < len(self.sentTok):
             if self.esAsigArit(self.ind) == 1:
@@ -1607,7 +1606,7 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
             self.ind = self.ind + 1
 
     def precalcMul(self):
-        # * y / , bloq es pa cuando una ya no se pudo y lo q sigue del termino depende de esa
+       
         bloq = 0
         i = 1
         while i < len(self.der) - 1:
@@ -1617,8 +1616,7 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
                 continue
             sePuede = 0
             if bloq == 0 and self.esNumero(self.der[i-1]) == 1 and self.esNumero(self.der[i+1]) == 1:
-                if self.esNeutro(self.der[i-1], self.der[i], self.der[i+1]) == 0:
-                    sePuede = 1
+                sePuede = 1
             if self.der[i] == "/" and self.esCero(self.der[i+1]) == 1:
                 sePuede = 0
             if sePuede == 1:
@@ -1647,18 +1645,6 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
                 bloq = 1
                 i += 2
 
-    def esNeutro(self, izq, oper, der):
-        # Funicion para cuando se tenga que diferenciar de precalculo 
-        if (oper == "*" or oper == "/") and self.esUno(der) == 1:
-            return 1
-        if oper == "*" and self.esUno(izq) == 1:
-            return 1
-        if (oper == "+" or oper == "-") and self.esCero(der) == 1:
-            return 1
-        if oper == "+" and self.esCero(izq) == 1:
-            return 1
-        return 0
-    
     def precalcSum(self):
         # + y - nomas desde el principio, x + 2 + 3 no se puede pq va primero x + 2
         while len(self.der) >= 3:
@@ -1668,8 +1654,6 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
                 return
             if self.der[1] == "-" and self.valorNum(self.der[0]) < self.valorNum(self.der[2]):
                 return # sin negativos
-            if self.esNeutro(self.der[0], self.der[1], self.der[2]) == 1:
-                return # sec nulas en lugar de este
             if len(self.der) > 3 and self.der[3] != "+" and self.der[3] != "-":
                 return
             res = self.opera(self.der[0], self.der[1], self.der[2])
@@ -1695,6 +1679,14 @@ class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa 
                 continue
             antes = self.textoSent(n)
             der = self.sacaDer(n)
+            hayVar = 0
+            c = 0
+            while c < len(der):
+                if self.esNumero(der[c]) == 0:
+                    hayVar = 1
+                c = c + 2
+            if hayVar == 0:
+                continue
             cambio = 0
             i = 1
             while i < len(der) - 1:
