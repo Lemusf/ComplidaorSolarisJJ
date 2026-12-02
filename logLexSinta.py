@@ -188,6 +188,8 @@ class SinLex:
 
 
     def numeros(self,token):
+        if len(token) > 1 and token[0] == '-':
+            token = token[1:]
         self.long=len(token)
         for t in range(self.long):
             caracter=token[t]
@@ -200,6 +202,8 @@ class SinLex:
     def numeroDec(self,token):
         ban=0
         b=0
+        if len(token) > 1 and token[0] == '-':
+            token = token[1:]
         self.long=len(token)
         if token=='.':
             print("  Carácter inválido ",token," en línea ",self.nLinea)
@@ -266,6 +270,12 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
             if self.tiTok[c]=='Identificador':
                 self.var.append(self.tok[c])
             c+=1
+    def verA(self):
+        # en programas largos la pila a crece mucho y el recorrido se hacia de GBs, nomas se ven las ultimas
+        if len(self.a) > 12:
+            return ["..."] + self.a[len(self.a)-12:]
+        return self.a
+
     def cvar(self):
         #hech dormid revosala
         if self.ind + 1 >= self.long:
@@ -367,10 +377,10 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
         self.ind=0
         self.a=['ε'] # Nota para mi, no entendi el significado pero es lo de el centro cad
         self.b=['prinFin','#'] # Aqui creo q va la graamatica 
-        print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+        print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
         self.a=[]
         self.long=len(self.tokComp)
-        #print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+        #print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
         self.visto = set() # estados (ind, pila b) q ya se probaron
         while self.edcad==0:
             # si ya estuve en este mismo punto con la misma pila es q ese camino no jalo,
@@ -393,7 +403,7 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                         break
                     c = c + 1
                 print(" decVar directo a produccion ", numGr)
-                print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                 continue  
             #intento de meter var y numero
             if self.ed=='n' and self.b[0]=='nomVar':
@@ -409,7 +419,7 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                     self.b.pop(0)
                     self.a.append('nomVar'+str(self.encontrado+1))
                     self.ind=self.ind+1
-                    print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                    print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                 else: # Cambios de Juan
                     self.ed='r'
                     
@@ -418,7 +428,7 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                         self.esperados = []
                     if self.ind == self.indEror:
                         self.esperados.append('VARIABLE')
-                    print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                    print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                 continue
             elif self.ed=='n' and self.b[0]=='numero':
                 self.encontrado=-1
@@ -434,7 +444,7 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                     self.a.append('numero'+str(self.encontrado+1))
                     self.ind=self.ind+1
                     print(" numero reconocido ")
-                    print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                    print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                 else:#Aqui tambien (yo cambie)
                     self.ed='r'
                     if self.ind > self.indEror:   
@@ -442,7 +452,7 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                         self.esperados = []
                     if self.ind == self.indEror:
                         self.esperados.append('NUMERO')
-                    print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                    print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                 
                 continue    
             # Aqui analisis de rrgal uno ( debo agg lo de var y numeros de lexico)
@@ -459,21 +469,21 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                             break
                     c+=1
                 print(" Regla 1 usada ")
-                print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
             # Este es el de regla dos ( debo agg lo de var y numeros de lexico)
             elif self.ed=='n' and self.ind<self.long and self.tokComp[self.ind]==self.b[0]: 
                 self.a.append(self.b[0])
                 self.b.pop(0)
                 self.ind=self.ind+1
                 print(" Regla 2 usada ")
-                print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
             # Aqi regla tres (sepa si este bien, ya me esrese help)
             elif self.ed=='n' and self.ind==self.long and self.b[0]=='#':
                 self.ed='t'
                 self.ind=self.ind+1
                 self.edcad=1
                 print(" Regla 3 usada ")
-                print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                 print(" CADENA ACEPTADA ")
             elif self.ed=='n' and self.ind==self.long:
                 # se acabaron los tokens, guardo lo q faltaba
@@ -483,7 +493,7 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                     self.esperados = []
                 if self.ind == self.indEror:
                     self.esperados.append(self.b[0])
-                print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
             # Regla 4 puse exactmente lo contrario a la dps
             elif self.ed=='n' and self.ind<self.long and self.tokComp[self.ind]!=self.b[0]:
                 self.ed='r'
@@ -494,7 +504,7 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                 if self.ind == self.indEror:
                     self.esperados.append(self.b[0])
                 print(" Regla 4 usada ")
-                print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
 
             # Regla 5 est puede qu nos de erorr
             elif self.ed=='r':
@@ -514,13 +524,13 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                     self.b.insert(0,self.nomReg)
                     self.ind=self.ind-1
                     print(" Regla 5 usada ")
-                    print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                    print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                 elif self.nomReg=='nomVar' or self.nomReg=='numero':
                     self.a.pop(len(self.a)-1)
                     self.b.insert(0,self.nomReg)
                     self.ind=self.ind-1
                     #print(" Retroceso nomVar/numero ") habilitar pra pruebas en cosola
-                    print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                    print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                 # Reglas 6
                 elif self.nomReg in self.nt:
                     self.numReg=int(self.numReg)
@@ -548,13 +558,13 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                         self.a.append(self.nomReg+str(self.numReg+1))
                         self.ed='n'
                         print(" Regla 6a usada ")
-                        print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                        print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                     # Regla 6b
                     elif self.ind==0 and self.nomReg=='prinFin':
                         self.ed='e'
                         self.edcad=1
                         print(" Regla 6b usada ")
-                        print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                        print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
                         print(" Cadena rechazada ")
                         
                         if self.indEror < self.long:
@@ -673,7 +683,7 @@ class Sinta: # Ahora si asui comienxa el sintactico esq ocupo de arriba
                             c=c+1
                         self.b.insert(0,self.nomReg)
                         print(" Regla 6c usada ")
-                        print(self.ed,",",self.ind+1,",",self.a,",",self.b)
+                        print(self.ed,",",self.ind+1,",",self.verA(),",",self.b)
 
 class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
     def __init__(self,sinLex):
@@ -689,7 +699,6 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
         self.varTipo= sinLex.varTipo # son las mismas listas del lexico pa q intermedio y optimizacion las vean
         self.linVar = sinLex.linVar
         self.pasos = []
-        self.conValor = [] # variables q ya tienen valor
         self.valGuardados = {}
         self.valCad = {}
         self.tipoDestino = ""
@@ -741,7 +750,6 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
         self.varTipo.clear()
         self.tipoVar.clear()
         self.linVar.clear()
-        self.conValor = []
         self.valGuardados = {} # lo q vale cada var si se puede saber (pa dividir entre cero)
         self.valCad = {}
 
@@ -806,19 +814,12 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             c = c + 1
         return -1
 
-    def usaVar(self, nomV):
-        # se esta leyendo nomV, tiene q tener valor antes
-        if self.posVar(nomV) != -1 and nomV not in self.conValor:
-            self.errSeman.append("la variable " + nomV + " se usa sin tener valor, linea " + str(self.linAct))
-
     def revisaEntrada(self):
         # Entrada x = "..." ; reviso q x exista y desde aqui ya tiene valor (pero no se sabe cual)
         self.ind = self.ind + 1
         if self.ind < self.long:
             self.nomV = self.tokComp[self.ind]
             self.decVarBus(self.nomV)
-            if self.enc == 1 and self.nomV not in self.conValor:
-                self.conValor.append(self.nomV)
             if self.nomV in self.valGuardados:
                 self.valGuardados.pop(self.nomV)
         self.hastaPuntoComa()
@@ -835,7 +836,6 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             self.ind = self.ind + 1
             if self.ind < self.long:
                 self.decVarBus(self.tokComp[self.ind])
-                self.usaVar(self.tokComp[self.ind])
             self.ind = self.ind + 1
         elif self.ind < self.long and self.tokComp[self.ind] != ";":
             inicio = self.ind
@@ -857,8 +857,6 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
         self.der = self.tokComp[self.inicio:self.ind]
         self.revisaAsig(self.nomV, self.tipoDest, self.der)
         self.guardaValor(self.nomV, self.der)
-        if self.nomV not in self.conValor:
-            self.conValor.append(self.nomV)
         self.ind = self.ind + 1
 
     def guardaValor(self, nomV, der):
@@ -891,15 +889,15 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
         while c < len(lista):
             if lista[c] != '"' and lista[c] != '+':
                 self.decVarBus(lista[c])
-                self.usaVar(lista[c])
             c = c + 1
 
     def tipoTok(self, token):
         # tipo de lo q venga: variable o numero. Si el token esta mal escrito eso ya lo marco el lexico
         self.pos2 = self.posVar(token)
         if self.pos2 != -1:
-            self.usaVar(token)
             return self.tipoVar[self.pos2]
+        if len(token) > 1 and token[0] == '-':
+            token = token[1:]
         if len(token) > 0 and token[0] in self.sinLex.num:
             if '.' in token:
                 return "Dec"
@@ -912,6 +910,8 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
         if len(token) == 0:
             return 0
         c = 0
+        if len(token) > 1 and token[0] == '-':
+            c = 1
         while c < len(token):
             if token[c] != '0' and token[c] != '.':
                 return 0
@@ -995,7 +995,7 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
             return  # Revisar que si mostar con .00 si es enteri
         self.errSeman.append("tipos no compatibles: " + nomV + " es " + tipoDest + " y se le quiso poner " + tipoVal + ", linea " + str(self.linAct))
 
-    # Graficacion de arobl
+    # ---------------- arboles ----------------
 
     def arbolSeman(self):
         self.arboles = []
@@ -1193,6 +1193,8 @@ class Semantico: # nO LO MUEVAS DE ARCHIVO, NECESITO LAS TABLAS DE ARRIBA
         if len(tokAct) == 0:
             esNumero = 0
         c = 0
+        if len(tokAct) > 1 and tokAct[0] == '-':
+            c = 1
         while c < len(tokAct):
             if tokAct[c] == '.':
                 tienePunto = tienePunto + 1
@@ -1534,14 +1536,14 @@ class Intermedio: # codigo intermedio, ocupa las tablas del lexico igual q seman
                 self.tabPcode[0].append("mpi;")
             elif tk == "/":
                 self.tabPcode[0].append("div;")
-            elif tk[0] in self.lex.num:
+            elif tk[0] in self.lex.num or (tk[0] == "-" and len(tk) > 1):
                 self.tabPcode[0].append("ldc " + tk + ";")
             else:
                 self.tabPcode[0].append("lod " + tk + ";")
             c = c + 1
 
 
-class Optimizacion: # Optimizacio
+class Optimizacion: # Optimizacion, se hace sobre las asignaciones del programa (ocupa lo del lexico)
     def __init__(self, sinLex):
         self.sinLex = sinLex
         self.lineas = sinLex.lineas
@@ -1549,18 +1551,19 @@ class Optimizacion: # Optimizacio
         self.linComp = sinLex.linComp
         self.varTipo = sinLex.varTipo
         self.tipoVar = sinLex.tipoVar
-        self.vueltas = 1000 # la 2da vuelta es x si una optimizacion deja algo para ota
-        self.maxPotencia = 100 
+        self.vueltas = 1000 # la 2da vuelta es x si una optimizacion deja algo pa otra
+        self.maxPotencia = 100 # x * 6 ya son muchas sumas, ya no conviene
         self.sentLin=[]
         self.sentTok=[]
         self.sentBorrada=[]
+        self.copiaUsada=[]
         # lo de la tabla de cambios
         self.regVuelta=[]
         self.regLinea=[]
         self.regOpt=[]
         self.regAntes=[]
         self.regDespues=[]
-        self.regCodigo=[] # 
+        self.regCodigo=[] # el codigo como iba en cada cambio (pa la interfaz)
         self.regLinCod=[]
         self.codOri=[]
         self.codOpt=[]
@@ -1581,7 +1584,7 @@ class Optimizacion: # Optimizacio
         return self.codOpt
 
     def precalculoExprecionesConst(self):
-        # Solo se hacen cuando hay numero
+        # operaciones entre puros numeros se hacen de una vez, con la jerarquia
         self.ind = 0
         while self.ind < len(self.sentTok):
             if self.esAsigArit(self.ind) == 1:
@@ -1606,7 +1609,7 @@ class Optimizacion: # Optimizacio
             self.ind = self.ind + 1
 
     def precalcMul(self):
-       
+        # * y / , bloq es pa cuando una ya no se pudo y lo q sigue del termino depende de esa
         bloq = 0
         i = 1
         while i < len(self.der) - 1:
@@ -1652,8 +1655,6 @@ class Optimizacion: # Optimizacio
                 return
             if self.esNumero(self.der[0]) == 0 or self.esNumero(self.der[2]) == 0:
                 return
-            if self.der[1] == "-" and self.valorNum(self.der[0]) < self.valorNum(self.der[2]):
-                return # sin negativos
             if len(self.der) > 3 and self.der[3] != "+" and self.der[3] != "-":
                 return
             res = self.opera(self.der[0], self.der[1], self.der[2])
@@ -1673,7 +1674,7 @@ class Optimizacion: # Optimizacio
             self.cambio = 1
 
     def eliminacionSecNulas(self):
-        # x + 0, 0 + x, x - 0, x * 1, 1 * x, x / 1 y si queda x = x se quita la linea
+        # x + 0, 0 + x, x - 0, x * 1, 1 * x, x / 1 (el x = x que quede lo quita propagacion)
         for n in range(len(self.sentTok)):
             if self.esAsigArit(n) == 0:
                 continue
@@ -1712,14 +1713,10 @@ class Optimizacion: # Optimizacio
             #print(der)
             if cambio == 1:
                 self.ponDer(n, der)
-            if len(der) == 1 and der[0] == self.sentTok[n][0]:
-                self.sentBorrada[n] = 1
-                cambio = 1
-            if cambio == 1:
                 self.guardaCambio(n, "Eliminacion de secuencias nulas", antes)
 
     def reduccionPotencia(self):
-        # x * 3 -> x + x + x , solo si el termino es nomas eso (x * 2 * y no)
+        # x * 3 -> x + x + x , el termino tiene q ser puras multiplicaciones (a * 2 * 3 -> 6 veces a)
         n = 0
         while n < len(self.sentTok):
             if self.esAsigArit(n) == 1:
@@ -1729,57 +1726,107 @@ class Optimizacion: # Optimizacio
                 cambio = 0
                 k = 0
                 while k < len(der):
-                    x = ""
-                    veces = 0
-                    if k + 2 < len(der) and der[k+1] == "*":
-                        iniTerm = k == 0 or der[k-1] == "+" or der[k-1] == "-"
-                        finTerm = k + 3 >= len(der) or der[k+3] == "+" or der[k+3] == "-"
-                        if iniTerm and finTerm:
-                            if self.cuantasVeces(der[k+2]) > 0 and self.esNumero(der[k]) == 0:
-                                x = der[k]
-                                veces = self.cuantasVeces(der[k+2])
-                            elif self.cuantasVeces(der[k]) > 0 and self.esNumero(der[k+2]) == 0:
-                                x = der[k+2]
-                                veces = self.cuantasVeces(der[k])
-                    if x == "":
-                        nuevo.append(der[k])
-                        k += 1
+                    fin = k + 1
+                    soloMul = 1
+                    while fin < len(der) and der[fin] != "+" and der[fin] != "-":
+                        if der[fin] == "/":
+                            soloMul = 0
+                        fin = fin + 2
+                    self.base = ""
+                    self.veces = 0
+                    if soloMul == 1 and fin - k >= 3:
+                        self.buscaBase(der[k:fin])
+                    if self.base == "":
+                        c = k
+                        while c < fin:
+                            nuevo.append(der[c])
+                            c = c + 1
                     else:
                         # si venia un - antes queda a - x - x , si no a + x + x
                         signo = "+"
                         if k > 0 and der[k-1] == "-":
                             signo = "-"
-                        nuevo.append(x)
-                        for c in range(veces - 1):
+                        nuevo.append(self.base)
+                        c = 1
+                        while c < self.veces:
                             nuevo.append(signo)
-                            nuevo.append(x)
-                        #nuevo = nuevo + [x, signo, x]   asi estaba cuando era solo * 2
+                            nuevo.append(self.base)
+                            c = c + 1
                         cambio = 1
-                        k += 3
+                    if fin < len(der):
+                        nuevo.append(der[fin])
+                    k = fin + 1
                 if cambio == 1:
                     self.ponDer(n, nuevo)
                     self.guardaCambio(n, "Reduccion de potencia", antes)
             n = n + 1
 
+    def buscaBase(self, termino):
+        # la base es la variable (o el decimal), los demas son las veces. Si todos son enteros la base es el primero
+        otros = []
+        enteros = []
+        c = 0
+        while c < len(termino):
+            if self.esNumero(termino[c]) == 1 and self.valorNum(termino[c]) == int(self.valorNum(termino[c])):
+                enteros.append(termino[c])
+            else:
+                otros.append(termino[c])
+            c = c + 2
+        if len(otros) > 1:
+            return
+        if len(otros) == 1:
+            base = otros[0]
+        else:
+            base = enteros.pop(0)
+        veces = 1
+        c = 0
+        while c < len(enteros):
+            veces = veces * int(self.valorNum(enteros[c]))
+            c = c + 1
+        if veces < 2 or veces > self.maxPotencia:
+            return
+        self.base = base
+        self.veces = veces
+
     def propagacionCopias(self):
         # z = a ; en las de abajo z se cambia x a, hasta q z o a cambien (o los pidan con Entrada)
         # Nota pra mi: constantes no, eso no es copia
         self.copias = {}
+        self.deDonde = {} # en q sentencia se hizo cada copia
         n = 0
         while n < len(self.sentTok):
             toks = self.sentTok[n]
             if self.sentBorrada[n] == 0:
                 if toks[0] == "Entrada" and len(toks) > 1:
                     self.quitaCopia(toks[1])
+                elif toks[0] == "Salida":
+                    antes = self.textoSent(n)
+                    cambio = 0
+                    i = 2
+                    while i < len(toks):
+                        if toks[i] in self.copias:
+                            self.copiaUsada.append(self.deDonde[toks[i]])
+                            toks[i] = self.copias[toks[i]]
+                            cambio = 1
+                        i = i + 1
+                    if cambio == 1:
+                        self.guardaCambio(n, "Propagacion de copias", antes)
                 elif self.esAsig(n) == 1:
                     nomV = toks[0]
                     der = self.sacaDer(n)
+                    if len(der) == 1 and der[0] == nomV:
+                        antes = self.textoSent(n)
+                        self.sentBorrada[n] = 1
+                        self.guardaCambio(n, "Propagacion de copias", antes)
+                        n = n + 1
+                        continue
+                    cambio = 0
                     if self.esArit(der) == 1:
                         antes = self.textoSent(n)
-                        cambio = 0
                         i = 0
                         while i < len(der): # solo operandos, van en par
                             if der[i] in self.copias:
+                                self.copiaUsada.append(self.deDonde[der[i]])
                                 der[i] = self.copias[der[i]]
                                 cambio = 1
                             i = i + 2
@@ -1787,13 +1834,15 @@ class Optimizacion: # Optimizacio
                             self.ponDer(n, der)
                             self.guardaCambio(n, "Propagacion de copias", antes)
                     self.quitaCopia(nomV)
-                    if self.esArit(der) == 1 and len(der) == 1 and der[0] != nomV and self.esNumero(der[0]) == 0:
+                    # si la copia se acaba de cambiar en esta vuelta (d = c -> d = a) se propaga hasta la otra
+                    if self.esArit(der) == 1 and len(der) == 1 and der[0] != nomV and self.esNumero(der[0]) == 0 and cambio == 0 and self.tipoDe(der[0]) == self.tipoDe(nomV):
                         self.copias[nomV] = der[0]
+                        self.deDonde[nomV] = n
             n = n + 1
 
-        # la copia q ya nadie lee abajo sobra
+        # la copia q ya se propago y nadie lee abajo sobra
         for n in range(len(self.sentTok)):
-            if self.esCopia(n) == 1 and self.seUsaDespues(n, self.sentTok[n][0]) == 0:
+            if self.esCopia(n) == 1 and n in self.copiaUsada and self.seUsaDespues(n, self.sentTok[n][0]) == 0:
                 antes = self.textoSent(n)
                 self.sentBorrada[n] = 1
                 self.guardaCambio(n, "Propagacion de copias", antes)
@@ -1843,6 +1892,7 @@ class Optimizacion: # Optimizacio
         self.sentLin=[]
         self.sentTok=[]
         self.sentBorrada=[]
+        self.copiaUsada=[]
         self.regVuelta=[]
         self.regLinea=[]
         self.regOpt=[]
@@ -1971,6 +2021,8 @@ class Optimizacion: # Optimizacio
         return tipo
 
     def esNumero(self, tk):
+        if len(tk) > 1 and tk[0] == '-':
+            tk = tk[1:]
         if len(tk) == 0 or tk == '.':
             return 0
         puntos = 0

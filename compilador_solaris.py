@@ -1,5 +1,6 @@
 import customtkinter as ctk
 import tkinter as tk
+import tkinter.font as tkfont
 from tkinter import ttk, filedialog, messagebox
 import io, os, tempfile, contextlib
 from logLexSinta import SinLex, Sinta, Semantico, Intermedio, Optimizacion
@@ -124,6 +125,7 @@ class CompiladorInterfaz(ctk.CTk):
 
         # de la aplicacion
         self.analizadorLexico = None
+        self.codigoAnalizado = ""
         self.recorridoSintactico = ""     # texto completo del recorrido sintactico
         self.alturaErrores = 170
         self.alturaMinErrores = 90
@@ -773,11 +775,13 @@ class CompiladorInterfaz(ctk.CTk):
         for clave, tabla in self.tablasOptimizacion.items():
             etiqueta, titulo = self.titulosOptimizacion[clave]
             etiqueta.configure(text=f"{titulo} ({cuantos[tabla]})")
-            tabla.xview_moveto(0)
+            self.ajustarColumnas(tabla, minimo=240)
             tabla.yview_moveto(0)
         self.verCodigoFinal()
 
     def analizarOptimizacion(self):
+        if self.codigoCambio():
+            return
         try:
             optimizacion = Optimizacion(self.analizadorLexico)
             optimizacion.optimiza()
@@ -848,11 +852,50 @@ class CompiladorInterfaz(ctk.CTk):
             tabla.column(columna, width=ancho, anchor="w", stretch=True)
  
         barraVertical = ctk.CTkScrollbar(marcoTabla, command=tabla.yview)
-        tabla.configure(yscrollcommand=barraVertical.set)
+        barraHorizontal = ctk.CTkScrollbar(marcoTabla, orientation="horizontal",
+                                           command=tabla.xview)
+        tabla.configure(yscrollcommand=barraVertical.set,
+                        xscrollcommand=barraHorizontal.set)
         tabla.grid(row=0, column=0, sticky="nsew")
         barraVertical.grid(row=0, column=1, sticky="ns")
+        barraHorizontal.grid(row=1, column=0, sticky="ew")
         return tabla
  
+    def ajustarColumnas(self, tabla, minimo=50):
+        # cada columna del ancho de su texto mas largo; asi nada se corta y la barra
+        # horizontal si puede desplazar (con stretch y sin minwidth la columna se encogia)
+        fuente = tkfont.Font(font=FUENTE_TABLA_ENC)
+        filas = tabla.get_children()
+        for numCol, columna in enumerate(tabla["columns"]):
+            masLargo = str(tabla.heading(columna, "text"))
+            for fila in filas:
+                valores = tabla.item(fila, "values")
+                if numCol < len(valores) and len(str(valores[numCol])) > len(masLargo):
+                    masLargo = str(valores[numCol])
+            ancho = max(minimo, fuente.measure(masLargo) + 24)
+            tabla.column(columna, width=ancho, minwidth=ancho, stretch=True)
+        tabla.xview_moveto(0)
+
+    def report_callback_exception(self, tipo, valor, rastro):
+        # cualquier error que no se esperaba se avisa en una ventana en vez de quedarse callado
+        messagebox.showerror("Error inesperado",
+                             f"Ocurrió un error y la acción no se completó:\n{valor}")
+        self.establecerEstado("error", "#C81E1E")
+
+    def codigoCambio(self):
+        # si el codigo del editor ya no es el que se analizo, las fases de despues no sirven
+        if self.analizadorLexico is None:
+            messagebox.showinfo("Sin análisis",
+                                "Ejecuta primero el análisis Léxico.")
+            return True
+        if self.editorCodigo.get("1.0", "end") != self.codigoAnalizado:
+            messagebox.showwarning(
+                "El código cambió",
+                "Modificaste el código después de analizarlo.\n"
+                "Vuelve a ejecutar el análisis Léxico.")
+            return True
+        return False
+
     def llenaTablaIntermedia(self, tabla, listas):
         # listas = una lista por columna, todas del mismo largo
         tabla.delete(*tabla.get_children())
@@ -864,6 +907,7 @@ class CompiladorInterfaz(ctk.CTk):
                 valores.append(lista[indice])
             etiqueta = "par" if indice % 2 == 0 else "impar"
             tabla.insert("", "end", tags=(etiqueta,), values=tuple(valores))
+        self.ajustarColumnas(tabla)
  
     def poblarIntermedio(self):
         inter = self.intermedioActual
@@ -873,6 +917,8 @@ class CompiladorInterfaz(ctk.CTk):
         self.llenaTablaIntermedia(self.tablaCuadruplos, inter.tabCuadruplos)
  
     def analizarIntermedio(self):
+        if self.codigoCambio():
+            return
         try:
             intermedio = Intermedio(self.analizadorLexico)
             intermedio.sacaIntermedio()
@@ -986,9 +1032,13 @@ class CompiladorInterfaz(ctk.CTk):
 
         barraVertical = ctk.CTkScrollbar(marcoTabla,
                                          command=self.tablaSimbolos.yview)
-        self.tablaSimbolos.configure(yscrollcommand=barraVertical.set)
+        barraHorizontal = ctk.CTkScrollbar(marcoTabla, orientation="horizontal",
+                                           command=self.tablaSimbolos.xview)
+        self.tablaSimbolos.configure(yscrollcommand=barraVertical.set,
+                                     xscrollcommand=barraHorizontal.set)
         self.tablaSimbolos.grid(row=0, column=0, sticky="nsew")
         barraVertical.grid(row=0, column=1, sticky="ns")
+        barraHorizontal.grid(row=1, column=0, sticky="ew")
 
     # REcorrido sintactico completo
     def construirVistaSintactico(self, contenedor):
@@ -1054,14 +1104,32 @@ class CompiladorInterfaz(ctk.CTk):
                     font=self.fuenteEtiqueta, anchor="w").grid(
                         row=0, column=0, sticky="ew", padx=14, pady=(12, 6))
 
+        marcoTabla = ctk.CTkFrame(marco, fg_color="transparent")
+        marcoTabla.grid(row=1, column=0, sticky="nsew", padx=10, pady=(0, 10))
+        marcoTabla.rowconfigure(0, weight=1)
+        marcoTabla.columnconfigure(0, weight=1)
+
         columnas = ("Gramática", "Gramática atribuida (.valor)")
-        self.tablaRecorrido = ttk.Treeview(marco, columns=columnas,
+        self.tablaRecorrido = ttk.Treeview(marcoTabla, columns=columnas,
                                         show="headings", style="Solaris.Treeview")
-        anchos = [280, 480]
-        for columna, ancho in zip(columnas, anchos):
+        # cada columna del ancho de su renglon mas largo (en negritas pa q quepan las verdes)
+        fuenteEnc = tkfont.Font(font=FUENTE_TABLA_ENC)
+        for numCol, columna in enumerate(columnas):
+            masLargo = columna
+            for fila in GRAMATICA_OPERACION:
+                if len(fila[numCol]) > len(masLargo):
+                    masLargo = fila[numCol]
+            ancho = fuenteEnc.measure(masLargo) + 24
             self.tablaRecorrido.heading(columna, text=columna)
-            self.tablaRecorrido.column(columna, width=ancho, anchor="w", stretch=True)
-        self.tablaRecorrido.grid(row=1, column=0, sticky="nsew", padx=10, pady=(0, 10))
+            self.tablaRecorrido.column(columna, width=ancho, minwidth=ancho, anchor="w", stretch=True)
+        barraVertical = ctk.CTkScrollbar(marcoTabla, command=self.tablaRecorrido.yview)
+        barraHorizontal = ctk.CTkScrollbar(marcoTabla, orientation="horizontal",
+                                           command=self.tablaRecorrido.xview)
+        self.tablaRecorrido.configure(yscrollcommand=barraVertical.set,
+                                      xscrollcommand=barraHorizontal.set)
+        self.tablaRecorrido.grid(row=0, column=0, sticky="nsew")
+        barraVertical.grid(row=0, column=1, sticky="ns")
+        barraHorizontal.grid(row=1, column=0, sticky="ew")
 
         self.tablaRecorrido.tag_configure("par", background=colorTema("filaPar"))
         self.tablaRecorrido.tag_configure("impar", background=colorTema("filaImpar"))
@@ -1113,15 +1181,22 @@ class CompiladorInterfaz(ctk.CTk):
                 "", "end", tags=(etiqueta,),
                 values=(lexema, tipo, linea, textoRepeticiones))
 
-        # Tabla de simbolos
+        # Tabla de simbolos, el tipo sale de la tabla q llena el semantico (si ya se corrio)
         fila = 0
         for indice in range(len(lexico.tok)):
             if lexico.tiTok[indice] == "Identificador":
+                tipo = "—"
+                if lexico.tok[indice] in lexico.varTipo:
+                    tipo = lexico.tipoVar[lexico.varTipo.index(lexico.tok[indice])]
+                elif len(lexico.varTipo) > 0:
+                    tipo = "no declarada"
                 etiqueta = "par" if fila % 2 == 0 else "impar"
                 self.tablaSimbolos.insert(
                     "", "end", tags=(etiqueta,),
-                    values=(fila, lexico.tok[indice], "—"))
+                    values=(fila, lexico.tok[indice], tipo))
                 fila += 1
+        self.ajustarColumnas(self.tablaTokens)
+        self.ajustarColumnas(self.tablaSimbolos, minimo=40)
 
  
     # Acciones
@@ -1188,6 +1263,11 @@ class CompiladorInterfaz(ctk.CTk):
             with contextlib.redirect_stdout(bufer):
                 lexico.anac()
             salida = bufer.getvalue()
+        except Exception as error:
+            messagebox.showerror("Error en análisis léxico",
+                                 f"El analizador léxico lanzó un error:\n{error}")
+            self.establecerEstado("error léxico", "#C81E1E")
+            return
         finally:
             try:
                 os.remove(rutaTemporal)
@@ -1197,6 +1277,7 @@ class CompiladorInterfaz(ctk.CTk):
         # un nuevo lexico invalida todo lo que se habia analizado antes
         self.limpiarResultados()
         self.analizadorLexico = lexico
+        self.codigoAnalizado = codigo
         PALABRAS_ERROR = ("error", "no reconocido", "inválido", "desconocido", "carácter inválido")
 
         # Solo mostrar errores
@@ -1215,10 +1296,11 @@ class CompiladorInterfaz(ctk.CTk):
 
     def analizarSintactico(self):
         # El sintactico parte de lo que produjo el lexico
-        if self.analizadorLexico is None:
-            messagebox.showinfo(
-                "Sin análisis",
-                "Ejecuta primero el análisis Léxico para generar los tokens.")
+        if self.codigoCambio():
+            return
+        if len(self.analizadorLexico.tokComp) == 0:
+            messagebox.showinfo("Programa vacío",
+                                "No hay código que analizar. El programa debe empezar con Begin.")
             return
 
         try:
@@ -1239,8 +1321,16 @@ class CompiladorInterfaz(ctk.CTk):
             self.establecerEstado("error sintáctico", "#C81E1E")
             return
 
-        # GUardar el recorrido completo
-        self.recorridoSintactico = salida
+        # GUardar el recorrido, si es muy largo se recorta pq la caja de texto se traba
+        lineasRecorrido = salida.splitlines()
+        if len(lineasRecorrido) > 6000:
+            omitidas = len(lineasRecorrido) - 5000
+            lineasRecorrido = (lineasRecorrido[:4000]
+                               + ["", f"... ({omitidas} pasos que no se muestran) ...", ""]
+                               + lineasRecorrido[-1000:])
+            self.recorridoSintactico = "\n".join(lineasRecorrido)
+        else:
+            self.recorridoSintactico = salida
         PALABRAS_ERROR = ("error", "no reconocido", "inválido", "desconocido", "carácter inválido", "rechaz", "inesperado")
         # Solo mostrasr los errores del recorrido
         errores = [
@@ -1250,15 +1340,23 @@ class CompiladorInterfaz(ctk.CTk):
         self.mostrarErrores(errores)
 
         if errores:
-                self.establecerEstado("errores léxicos", "#C81E1E")
+                self.establecerEstado("errores sintácticos", "#C81E1E")
                 self.botonesFases["Semántico"].configure(state="disabled")
         else:
             self.establecerEstado("Sintactico ok", "#0E9F6E")
             self.botonesFases["Semántico"].configure(state="normal", command=self.analizarSemantico)
 
     def analizarSemantico(self):
-        semantico = Semantico(self.analizadorLexico)
-        errores = semantico.analiSeman()
+        if self.codigoCambio():
+            return
+        try:
+            semantico = Semantico(self.analizadorLexico)
+            errores = semantico.analiSeman()
+        except Exception as error:
+            messagebox.showerror("Error en análisis semántico",
+                                 f"El analizador semántico lanzó un error:\n{error}")
+            self.establecerEstado("error semántico", "#C81E1E")
+            return
         self.mostrarErrores(errores)
 
         if errores:
@@ -1273,7 +1371,12 @@ class CompiladorInterfaz(ctk.CTk):
             return
 
         # solo llegamos aqui si el analisis semantico fue limpio
-        self.arbolesSemanticos = semantico.arbolSeman()
+        try:
+            self.arbolesSemanticos = semantico.arbolSeman()
+        except Exception as error:
+            messagebox.showerror("Error en árboles semánticos",
+                                 f"No se pudieron armar los árboles:\n{error}")
+            self.arbolesSemanticos = []
         self.indiceArbolActual = 0
         self.actualizarArbolMostrado()   # si no hay arboles se ve en blanco, no el anterior
 
@@ -1408,9 +1511,16 @@ class CompiladorInterfaz(ctk.CTk):
         self.aplicarEstiloTabla()
         for tabla in (self.tablaTokens, self.tablaSimbolos, self.tablaPolaca,
                       self.tablaPCode, self.tablaTriplos, self.tablaCuadruplos,
-                      *self.tablasOptimizacion.values()):
+                      self.tablaRecorrido):
             tabla.tag_configure("par", background=colorTema("filaPar"))
             tabla.tag_configure("impar", background=colorTema("filaImpar"))
+        for tabla in (self.tablaRecorrido,):
+            tabla.tag_configure("parOperacion", background=colorTema("filaPar"))
+            tabla.tag_configure("imparOperacion", background=colorTema("filaImpar"))
+        # en optimizacion los cambios se alternan con el color del encabezado
+        for tabla in self.tablasOptimizacion.values():
+            tabla.tag_configure("par", background=colorTema("filaPar"))
+            tabla.tag_configure("impar", background=colorTema("tablaEncabezado"))
 
         self.manijaErrores.configure(fg_color=colorTema("manija"))
         self.visorSemantico.redibujar()   # el arbol tambien cambia de colores
